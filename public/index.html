@@ -27,7 +27,15 @@
     text-align: center;
     margin-bottom: 8px;
   }
-  .subtitle { color: #666; font-size: 14px; margin-bottom: 48px; text-align: center; }
+  .subtitle { color: #666; font-size: 14px; margin-bottom: 28px; text-align: center; }
+  .tabs { display: flex; gap: 8px; width: 100%; max-width: 540px; margin-bottom: 16px; }
+  .tab {
+    flex: 1; padding: 14px; border-radius: 12px; border: 1px solid #232336;
+    background: #12121a; color: #888; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .tab.on { background: linear-gradient(135deg, #5a64ef, #7e45e8); color: #fff; border-color: transparent; }
+  body:not(.batch) .batch-only { display: none !important; }
+  body.batch .single-only { display: none !important; }
   .card {
     background: #12121a;
     border: 1px solid #1e1e2e;
@@ -54,6 +62,8 @@
   .drop-zone p { color: #888; font-size: 14px; line-height: 1.6; }
   .drop-zone p strong { color: #aab; display: block; margin-bottom: 4px; font-size: 15px; }
   .file-chosen { color: #6e78ff !important; font-weight: 600; font-size: 13px !important; margin-top: 8px; }
+  .preview-wrap { margin-top: 14px; display: none; }
+  .preview-wrap video { width: 100%; max-height: 240px; border-radius: 8px; border: 1px solid #1e1e2e; background: #000; }
   .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #555; margin-bottom: 10px; }
   select {
     width: 100%;
@@ -70,9 +80,9 @@
     cursor: pointer;
   }
   select:focus { outline: none; border-color: #6e78ff; }
-  .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .input-row.three { grid-template-columns: 1fr 1fr 1fr; }
-  input[type="text"], input[type="number"], input[type="datetime-local"] {
+  .input-row.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .input-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  input[type="text"], input[type="number"], input[type="datetime-local"], input[type="date"] {
     width: 100%;
     padding: 12px 14px;
     background: #0d0d16;
@@ -85,8 +95,6 @@
   input:focus { outline: none; border-color: #6e78ff; }
   input::placeholder { color: #3a3a55; }
   .input-hint { font-size: 11px; color: #444; margin-top: 6px; }
-  .gps-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .gps-presets { display: flex; gap: 6px; flex-wrap: wrap; }
   .preset-btn {
     padding: 4px 10px;
     border: 1px solid #252538;
@@ -111,37 +119,76 @@
   }
   .submit-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(110,80,232,0.4); }
   .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .second-btn {
+    padding: 14px; border-radius: 12px; border: 1px solid #2e2e48; background: #161624;
+    color: #b8bcff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .second-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .progress-wrap { display: none; flex-direction: column; gap: 10px; }
   .progress-wrap.show { display: flex; }
   .progress-bar-bg { height: 4px; background: #1a1a28; border-radius: 4px; overflow: hidden; }
   .progress-bar { height: 100%; background: linear-gradient(90deg, #5a64ef, #7e45e8); border-radius: 4px; width: 0%; transition: width 0.4s ease; }
-  .progress-steps { display: flex; flex-direction: column; gap: 6px; }
-  .step { font-size: 12px; color: #444; }
-  .step.active { color: #9099ff; }
-  .step.done { color: #4caf80; }
+  .progress-note { font-size: 13px; color: #9099ff; }
   .error-box { background: rgba(255,80,80,0.1); border: 1px solid rgba(255,80,80,0.25); border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #ff8080; display: none; }
   .error-box.show { display: block; }
   .success-box { background: rgba(76,175,128,0.1); border: 1px solid rgba(76,175,128,0.25); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: #4caf80; display: none; text-align: center; }
   .success-box.show { display: block; }
   .divider { border: none; border-top: 1px solid #1a1a28; }
+
+  /* ---- batch ---- */
+  .batch-status { font-size: 15px; color: #9099ff; margin-top: 10px; min-height: 1em; }
+  .batch-sun { font-size: 13px; color: #888; margin-bottom: 10px; }
+  .batch-list { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 12px; background: #0d0d16; border: 1px solid #1e1e2e; border-radius: 12px; padding: 10px; }
+  .thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #1a1a28; flex-shrink: 0; }
+  .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .row-name { font-size: 12px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-main select { padding: 9px 12px; font-size: 15px; }
+  .row-plan { font-size: 14px; color: #e8e8f0; line-height: 1.4; }
+  .row-note { font-size: 12px; color: #777; }
+  .row-err { font-size: 13px; color: #ff8080; }
+  .row-done a { color: #4caf80; font-size: 15px; font-weight: 600; text-decoration: none; }
+  .check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+  .check input { width: 22px; height: 22px; flex-shrink: 0; }
+  .btn-row { display: flex; flex-direction: column; gap: 10px; }
 </style>
 </head>
 <body>
 
 <div class="logo">Video Tools</div>
 <h1>iPhone Meta Tagger</h1>
-<p class="subtitle">Strip & replace video metadata to match any iPhone model</p>
+<p class="subtitle">Strip &amp; replace video metadata to match any iPhone model</p>
+
+<div class="tabs">
+  <button class="tab on" id="tabSingle" onclick="setMode(false)">One video</button>
+  <button class="tab" id="tabBatch" onclick="setMode(true)">Batch</button>
+</div>
 
 <div class="card">
 
-  <div>
+  <!-- ===== single video ===== -->
+  <div class="single-only">
     <div class="section-label">Video File</div>
     <div class="drop-zone" id="dropZone">
-      <input type="file" id="videoFile" accept="video/*">
+      <input type="file" id="videoFile" accept="video/*,.mov,.mp4">
       <div class="drop-icon">&#127916;</div>
       <p><strong>Drop your video here</strong>or click to browse</p>
       <p class="file-chosen" id="fileChosen" style="display:none"></p>
     </div>
+    <div class="preview-wrap" id="previewWrap">
+      <video id="previewVid" controls playsinline muted preload="metadata"></video>
+    </div>
+  </div>
+
+  <!-- ===== batch videos ===== -->
+  <div class="batch-only">
+    <div class="section-label">Videos</div>
+    <div class="drop-zone" id="batchDrop">
+      <input type="file" id="batchFiles" accept="video/*,.mov,.mp4" multiple>
+      <div class="drop-icon">&#128450;&#65039;</div>
+      <p><strong>Choose several videos</strong>Each one is checked for its length, time of day and light</p>
+    </div>
+    <div class="batch-status" id="batchStatus"></div>
   </div>
 
   <hr class="divider">
@@ -149,11 +196,13 @@
   <div>
     <div class="section-label">iPhone Model</div>
     <select id="iphoneModel">
-      <option value="iPhone 17 Pro">iPhone 17 Pro &mdash; iOS 18.4.1</option>
-      <option value="iPhone 15 Pro">iPhone 15 Pro &mdash; iOS 17.4.1</option>
-      <option value="iPhone 14 Pro">iPhone 14 Pro &mdash; iOS 17.4.1</option>
-      <option value="iPhone 12 Pro Max">iPhone 12 Pro Max &mdash; iOS 16.7.2</option>
+      <option value="iPhone 17 Pro">iPhone 17 Pro</option>
+      <option value="iPhone 15 Pro">iPhone 15 Pro</option>
+      <option value="iPhone 14 Pro">iPhone 14 Pro</option>
+      <option value="iPhone 12 Pro">iPhone 12 Pro</option>
+      <option value="iPhone 12 Pro Max">iPhone 12 Pro Max</option>
     </select>
+    <div class="input-hint">The iOS version is picked to match the video date</div>
   </div>
 
   <hr class="divider">
@@ -161,25 +210,26 @@
   <div>
     <div class="section-label">Output Format</div>
     <select id="outputFormat">
-      <option value="mp4">MP4 (.mp4) &mdash; most compatible</option>
       <option value="mov">QuickTime (.mov) &mdash; native iPhone format</option>
-      <option value="h264">H.264 (.h264) &mdash; raw video stream</option>
-      <option value="avi">AVI (.avi) &mdash; legacy format</option>
+      <option value="mp4">MP4 (.mp4) &mdash; most compatible</option>
     </select>
+    <div class="input-hint">The picture and sound are copied as they are &mdash; never re-encoded, so quality stays the same</div>
   </div>
 
   <hr class="divider">
 
   <div>
-    <div class="gps-label">
-      <span class="section-label" style="margin:0">GPS Coordinates <span style="color:#333;font-weight:400">(optional)</span></span>
-      <div class="gps-presets">
-        <button class="preset-btn" onclick="setGPS(40.7128,-74.0060,10)">New York</button>
-        <button class="preset-btn" onclick="setGPS(40.6950,-73.9857,8)">Brooklyn</button>
-        <button class="preset-btn" onclick="setGPS(34.0522,-118.2437,71)">LA</button>
-        <button class="preset-btn" onclick="setGPS(51.5074,-0.1278,11)">London</button>
-      </div>
+    <div class="section-label">Location <span class="single-only" style="color:#333;font-weight:400">(optional)</span><span class="batch-only" style="color:#9099ff;font-weight:400">(needed)</span></div>
+    <div class="input-row two" style="margin-top:0">
+      <select id="usState" onchange="onStateChange()">
+        <option value="">Manual (type below)</option>
+        <option value="ANY">Random US state</option>
+      </select>
+      <select id="usCity" onchange="pickSpot()" disabled>
+        <option value="">Random city</option>
+      </select>
     </div>
+    <button class="preset-btn" id="newSpotBtn" style="margin:10px 0 12px;display:none" onclick="pickSpot()">&#127922; New random spot</button>
     <div class="input-row three">
       <div>
         <input type="number" id="lat" placeholder="Latitude" step="any" min="-90" max="90">
@@ -194,56 +244,103 @@
         <div class="input-hint">e.g. 10</div>
       </div>
     </div>
+    <div class="input-hint" id="spotInfo" style="margin-top:8px"></div>
+    <div class="batch-only" style="margin-top:12px">
+      <select id="batchSpread">
+        <option value="30">All videos at the same spot (within ~30 m)</option>
+        <option value="200">Same street (within ~200 m)</option>
+        <option value="1000">Same neighbourhood (within ~1 km)</option>
+      </select>
+    </div>
   </div>
 
   <hr class="divider">
 
-  <div>
+  <!-- single: exact date + time -->
+  <div class="single-only">
     <div class="section-label">Recording Date &amp; Time</div>
     <input type="datetime-local" id="recordDate">
-    <div class="input-hint">Leave blank to use today's date</div>
+    <div class="input-hint">Clock time at the GPS location (Ireland time if no GPS). Leave blank to use the time now.</div>
   </div>
 
-  <hr class="divider">
+  <!-- batch: day + options -->
+  <div class="batch-only">
+    <div class="section-label">Day Recorded</div>
+    <input type="date" id="batchDate">
+    <div class="input-hint">Leave blank: videos keep their own date &amp; time if they have one, the rest go on yesterday. Pick a day: every video gets a new time on that day, in its part of the day (based on the real sunrise &amp; sunset there). Videos never overlap &mdash; each one starts after the one before has ended.</div>
+    <label class="check" style="margin-top:14px">
+      <input type="checkbox" id="batchUseOwn" checked>
+      Use each video's own date &amp; time if it has one
+    </label>
+    <div class="input-row two">
+      <div>
+        <input type="number" id="batchStart" placeholder="Start no." min="1" max="9999" step="1">
+        <div class="input-hint">First file number, e.g. 4521 &rarr; IMG_4521. Blank = random</div>
+      </div>
+    </div>
+  </div>
 
-  <div>
+  <hr class="divider single-only">
+
+  <div class="single-only">
     <div class="section-label">Output Filename</div>
     <input type="text" id="outputFilename" placeholder="e.g. IMG_0472" maxlength="80">
+    <label class="check" style="margin-top:12px">
+      <input type="checkbox" id="upperExt" checked>
+      Capital extension like an iPhone (IMG_0472.MOV)
+    </label>
     <div class="input-hint">No spaces or special chars &mdash; extension added automatically</div>
+  </div>
+
+  <!-- batch: list of videos with their planned details -->
+  <div class="batch-only">
+    <div class="section-label">Your Videos</div>
+    <div class="batch-sun" id="batchSun"></div>
+    <div class="batch-list" id="batchList"><div class="row-note">No videos yet.</div></div>
   </div>
 
   <hr class="divider">
 
   <div class="error-box" id="errorBox"></div>
 
-  <div class="progress-wrap" id="progressWrap">
+  <div class="progress-wrap single-only" id="progressWrap">
     <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
-    <div class="progress-steps">
-      <div class="step" id="step1">&#9679; Stripping original metadata</div>
-      <div class="step" id="step2">&#9679; Writing Apple QuickTime keys</div>
-      <div class="step" id="step3">&#9679; Rebuilding video container</div>
-      <div class="step" id="step4">&#9679; Preparing download</div>
-    </div>
+    <div class="progress-note" id="progressNote"></div>
   </div>
 
-  <div class="success-box" id="successBox">&#10003; Done! Your tagged video downloaded automatically.</div>
+  <div class="success-box single-only" id="successBox">&#10003; Done! Your tagged video downloaded automatically.</div>
 
-  <button class="submit-btn" id="submitBtn" onclick="processVideo()">Tag Video &rarr;</button>
+  <button class="submit-btn single-only" id="submitBtn" onclick="processVideo()">Tag Video &rarr;</button>
+
+  <div class="btn-row batch-only">
+    <div class="success-box" id="batchDone"></div>
+    <button class="submit-btn" id="saveAllBtn" style="display:none" onclick="saveAll()">Save all videos &darr;</button>
+    <button class="submit-btn" id="tagAllBtn" onclick="tagAll()" disabled>Tag all videos &rarr;</button>
+    <button class="second-btn" id="newTimesBtn" onclick="planBatch()" disabled>&#127922; New times, names &amp; spots</button>
+  </div>
 
 </div>
 
+<script src="us-places.js"></script>
 <script>
-  const dropZone = document.getElementById('dropZone');
-  const fileInput = document.getElementById('videoFile');
-  const fileChosen = document.getElementById('fileChosen');
+  const $ = id => document.getElementById(id);
+  const dropZone = $('dropZone');
+  const fileInput = $('videoFile');
+  const fileChosen = $('fileChosen');
+  let previewUrl = null;
 
-  fileInput.addEventListener('change', () => {
-    if (fileInput.files[0]) {
-      fileChosen.style.display = 'block';
-      fileChosen.textContent = fileInput.files[0].name;
-    }
-  });
+  function isVideo(f) { return f.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name); }
 
+  function chooseSingle(f) {
+    fileChosen.style.display = 'block';
+    fileChosen.textContent = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(f);
+    $('previewVid').src = previewUrl + '#t=0.1';
+    $('previewWrap').style.display = 'block';
+  }
+
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) chooseSingle(fileInput.files[0]); });
   dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
   dropZone.addEventListener('drop', e => {
@@ -254,45 +351,102 @@
       const dt = new DataTransfer();
       dt.items.add(f);
       fileInput.files = dt.files;
-      fileChosen.style.display = 'block';
-      fileChosen.textContent = f.name;
+      chooseSingle(f);
     }
   });
 
-  function setGPS(lat, lon, alt) {
-    document.getElementById('lat').value = lat;
-    document.getElementById('lon').value = lon;
-    document.getElementById('alt').value = alt;
+  // ---- one video / batch switch ----
+  let batchMode = false;
+  let singleModel = $('iphoneModel').value;
+  function setMode(on) {
+    if (on === batchMode) return;
+    batchMode = on;
+    document.body.classList.toggle('batch', on);
+    $('tabSingle').classList.toggle('on', !on);
+    $('tabBatch').classList.toggle('on', on);
+    const modelSel = $('iphoneModel');
+    if (on) { singleModel = modelSel.value; modelSel.value = 'iPhone 12 Pro'; schedulePlan(); }
+    else modelSel.value = singleModel;
+    hideError();
   }
 
-  const stepIds = ['step1','step2','step3','step4'];
-  const stepPct = [20, 50, 80, 100];
-  let stepTimer;
+  // ---- US location picker ----
+  const stateSel = $('usState');
+  const citySel = $('usCity');
+  Object.entries(US_PLACES)
+    .sort((a, b) => a[1].name.localeCompare(b[1].name))
+    .forEach(([code, st]) => stateSel.add(new Option(st.name, code)));
 
-  function startProgress() {
-    let i = 0;
-    document.getElementById('progressWrap').classList.add('show');
-    document.getElementById('progressBar').style.width = '5%';
-    stepTimer = setInterval(() => {
-      if (i < stepIds.length) {
-        if (i > 0) {
-          document.getElementById(stepIds[i-1]).classList.remove('active');
-          document.getElementById(stepIds[i-1]).classList.add('done');
+  function onStateChange() {
+    const code = stateSel.value;
+    citySel.length = 1; // keep "Random city"
+    citySel.disabled = !code || code === 'ANY';
+    if (code && code !== 'ANY') {
+      US_PLACES[code].cities.forEach((c, i) => citySel.add(new Option(c[0], i)));
+    }
+    $('newSpotBtn').style.display = code ? 'inline-block' : 'none';
+    if (code) pickSpot();
+    else $('spotInfo').textContent = '';
+  }
+
+  // Random point up to `radius` metres from a place (spread evenly over the circle)
+  function nearby(lat, lon, radius) {
+    const r = radius * Math.sqrt(Math.random());
+    const a = Math.random() * 2 * Math.PI;
+    const dLat = (r * Math.cos(a)) / 111320;
+    const dLon = (r * Math.sin(a)) / (111320 * Math.cos(lat * Math.PI / 180));
+    return [lat + dLat, lon + dLon];
+  }
+
+  function pickSpot() {
+    let code = stateSel.value;
+    if (!code) return;
+    if (code === 'ANY') {
+      const codes = Object.keys(US_PLACES);
+      code = codes[Math.floor(Math.random() * codes.length)];
+    }
+    const st = US_PLACES[code];
+    const idx = (stateSel.value !== 'ANY' && citySel.value !== '')
+      ? Number(citySel.value)
+      : Math.floor(Math.random() * st.cities.length);
+    const [name, lat, lon, alt] = st.cities[idx];
+    const [rlat, rlon] = nearby(lat, lon, 500);
+    $('lat').value = rlat.toFixed(6);
+    $('lon').value = rlon.toFixed(6);
+    $('alt').value = (alt + (Math.random() * 8 - 4)).toFixed(3);
+    $('spotInfo').textContent = 'Spot: ' + name + ', ' + st.name;
+    schedulePlan();
+  }
+
+  // ---- upload with a real progress bar ----
+  // Sends the form, reports upload % and returns { ok, status, blob, name, error }
+  function sendVideo(form, onUpload) {
+    return new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/process');
+      xhr.responseType = 'blob';
+      xhr.upload.onprogress = e => { if (e.lengthComputable && onUpload) onUpload(e.loaded / e.total); };
+      xhr.upload.onload = () => { if (onUpload) onUpload(1); };
+      xhr.onload = async () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const cd = xhr.getResponseHeader('Content-Disposition') || '';
+          const m = /filename="([^"]+)"/.exec(cd);
+          resolve({ ok: true, blob: xhr.response, name: m ? m[1] : null });
+        } else {
+          let msg = 'Processing failed';
+          try { msg = JSON.parse(await xhr.response.text()).error || msg; } catch {}
+          resolve({ ok: false, error: msg });
         }
-        document.getElementById(stepIds[i]).classList.add('active');
-        document.getElementById('progressBar').style.width = stepPct[i] + '%';
-        i++;
-      }
-    }, 1800);
+      };
+      xhr.onerror = () => resolve({ ok: false, error: 'Connection lost. Check your internet and try again.' });
+      xhr.send(form);
+    });
   }
 
-  function stopProgress(success) {
-    clearInterval(stepTimer);
-    stepIds.forEach(s => {
-      document.getElementById(s).classList.remove('active');
-      if (success) document.getElementById(s).classList.add('done');
-    });
-    document.getElementById('progressBar').style.width = '100%';
+  function setProgress(pct, note) {
+    $('progressWrap').classList.add('show');
+    $('progressBar').style.width = Math.round(pct) + '%';
+    $('progressNote').textContent = note;
   }
 
   async function processVideo() {
@@ -300,56 +454,474 @@
     if (!file) { showError('Please select a video file first.'); return; }
 
     hideError();
-    document.getElementById('successBox').classList.remove('show');
-    document.getElementById('submitBtn').disabled = true;
-
-    const format = document.getElementById('outputFormat').value;
-    const extMap = { mp4: '.mp4', mov: '.mov', h264: '.h264', avi: '.avi' };
-    const ext = extMap[format] || '.mp4';
+    $('successBox').classList.remove('show');
+    $('submitBtn').disabled = true;
 
     const form = new FormData();
-    form.append('video', file);
-    form.append('model', document.getElementById('iphoneModel').value);
-    form.append('format', format);
-    form.append('lat', document.getElementById('lat').value);
-    form.append('lon', document.getElementById('lon').value);
-    form.append('alt', document.getElementById('alt').value);
-    form.append('filename', document.getElementById('outputFilename').value || 'tagged_video');
-    const dateRaw = document.getElementById('recordDate').value;
-    form.append('date', dateRaw ? dateRaw.replace('T',' ') : '');
+    form.append('model', $('iphoneModel').value);
+    form.append('format', $('outputFormat').value);
+    form.append('lat', $('lat').value);
+    form.append('lon', $('lon').value);
+    form.append('alt', $('alt').value);
+    form.append('filename', $('outputFilename').value || 'tagged_video');
+    form.append('upperExt', $('upperExt').checked ? '1' : '0');
+    const dateRaw = $('recordDate').value;
+    form.append('date', dateRaw ? dateRaw.replace('T', ' ') : '');
+    form.append('video', file); // file last, so the settings arrive first
 
-    startProgress();
+    setProgress(2, 'Uploading video… 0%');
+    const r = await sendVideo(form, p => {
+      if (p < 1) setProgress(2 + p * 78, `Uploading video… ${Math.round(p * 100)}%`);
+      else setProgress(85, 'Stripping old metadata and writing iPhone tags…');
+    });
 
+    if (r.ok) {
+      setProgress(100, 'Done');
+      downloadBlob(r.blob, r.name || 'tagged_video.mov');
+      $('successBox').classList.add('show');
+    } else {
+      $('progressWrap').classList.remove('show');
+      showError(r.error);
+    }
+    $('submitBtn').disabled = false;
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Safari can cancel the download if the link is removed too fast
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // =====================================================================
+  // ---- BATCH MODE ----
+  // 1. each video is checked here on the phone (length, light, its own date)
+  //    so big videos are only uploaded once
+  // 2. the server plans times, names and spots for all (/plan)
+  // 3. "Tag all" sends each video to /process with its planned values
+  // =====================================================================
+  const BUCKET_LABELS = { morning: '🌅 Morning', day: '☀️ Daytime', evening: '🌇 Evening', night: '🌙 Night' };
+  let batchItems = [];   // { file, thumb, info, bucket, changed, plan, result, error }
+  let batchBusy = false;
+  let planSeq = 0;
+  let planTimer = null;
+
+  const batchInput = $('batchFiles');
+  batchInput.addEventListener('change', () => { if (batchInput.files.length) loadBatch([...batchInput.files]); });
+  const batchDrop = $('batchDrop');
+  batchDrop.addEventListener('dragover', e => { e.preventDefault(); batchDrop.classList.add('drag-over'); });
+  batchDrop.addEventListener('dragleave', () => batchDrop.classList.remove('drag-over'));
+  batchDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    batchDrop.classList.remove('drag-over');
+    const files = [...e.dataTransfer.files].filter(isVideo);
+    if (files.length) loadBatch(files);
+  });
+
+  // Any change to these settings = new plan
+  ['lat', 'lon', 'alt'].forEach(id => $(id).addEventListener('input', schedulePlan));
+  ['iphoneModel', 'batchSpread', 'batchDate', 'batchUseOwn'].forEach(id => $(id).addEventListener('change', schedulePlan));
+  $('batchStart').addEventListener('input', schedulePlan);
+
+  function setBatchStatus(t) { $('batchStatus').textContent = t; }
+
+  function updateButtons() {
+    const planned = batchItems.length && batchItems.every(it => it.plan);
+    $('tagAllBtn').disabled = batchBusy || !planned;
+    $('tagAllBtn').textContent = `Tag all ${batchItems.length || ''} videos →`.replace('  ', ' ');
+    $('newTimesBtn').disabled = batchBusy || !batchItems.some(it => it.info);
+    batchInput.disabled = batchBusy;
+  }
+
+  // ---- read the video's own recording date from the file (MOV/MP4 boxes) ----
+  async function readBytes(file, start, len) {
+    return new Uint8Array(await file.slice(start, start + len).arrayBuffer());
+  }
+  function u32(b, i) { return ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3]; }
+
+  async function findMoov(file) {
+    let pos = 0;
+    for (let n = 0; n < 200 && pos + 8 <= file.size; n++) {
+      const h = await readBytes(file, pos, 16);
+      let size = u32(h, 0);
+      const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
+      if (size === 1) size = u32(h, 8) * 4294967296 + u32(h, 12);
+      else if (size === 0) size = file.size - pos;
+      if (size < 8) return null;
+      if (type === 'moov') return { pos, size };
+      pos += size;
+    }
+    return null;
+  }
+
+  // Returns { ownWall: "YYYY-MM-DD HH:MM:SS" (local clock), ownUtc: ms, model }
+  async function readOwnDate(file) {
+    const out = { ownWall: null, ownUtc: null, model: null };
     try {
-      const res = await fetch('/process', { method: 'POST', body: form });
-      stopProgress(res.ok);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Server error' }));
-        throw new Error(err.error || 'Processing failed');
+      const moov = await findMoov(file);
+      if (!moov || moov.size > 32 * 1048576) return out;
+      const b = await readBytes(file, moov.pos, moov.size);
+      // latin1 text so byte positions match
+      let s = '';
+      for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+      // Apple's own local date with offset, e.g. 2024-07-04T18:30:14-0400
+      const m = /(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})([+-]\d{2}:?\d{2}|Z)/.exec(s);
+      if (m) {
+        out.ownWall = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = (document.getElementById('outputFilename').value || 'tagged_video').replace(/[^a-zA-Z0-9_\-]/g,'_') + ext;
-      a.click();
-      URL.revokeObjectURL(url);
-      document.getElementById('successBox').classList.add('show');
-    } catch(e) {
-      stopProgress(false);
+      // Movie header time (UTC, seconds since 1904)
+      const k = s.indexOf('mvhd');
+      if (k > 0) {
+        const ver = b[k + 4];
+        const secs = ver === 1 ? u32(b, k + 8) * 4294967296 + u32(b, k + 12) : u32(b, k + 8);
+        const ms = (secs - 2082844800) * 1000;
+        if (secs > 2082844800 && ms < Date.now() + 86400000) out.ownUtc = ms;
+      }
+      const mm = /(iPhone [0-9A-Za-z ]{1,16}?)(?=[^0-9A-Za-z ])/.exec(s);
+      if (mm) out.model = mm[1].trim();
+    } catch {}
+    return out;
+  }
+
+  // ---- length, a still frame and how bright it looks ----
+  function frameStats(file) {
+    return new Promise(resolve => {
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      const url = URL.createObjectURL(file);
+      let done = false;
+      const finish = r => { if (done) return; done = true; clearTimeout(timer); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); resolve(r); };
+      const timer = setTimeout(() => finish({ duration: isFinite(v.duration) ? v.duration : 0 }), 12000);
+      v.onerror = () => finish({ duration: 0 });
+      v.onloadedmetadata = () => { v.currentTime = Math.min(Math.max(v.duration / 2, 0.1), 2); };
+      v.onseeked = () => {
+        try {
+          const W = 160, H = Math.max(1, Math.round(160 * (v.videoHeight / v.videoWidth || 1)));
+          const c = document.createElement('canvas');
+          c.width = W; c.height = H;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(v, 0, 0, W, H);
+          const d = ctx.getImageData(0, 0, W, H).data;
+          let r = 0, g = 0, bl = 0, dark = 0, bright = 0;
+          const n = d.length / 4;
+          for (let i = 0; i < d.length; i += 4) {
+            const R = d[i] / 255, G = d[i + 1] / 255, B = d[i + 2] / 255;
+            r += R; g += G; bl += B;
+            const y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+            if (y < 0.15) dark++;
+            if (y > 0.70) bright++;
+          }
+          r /= n; g /= n; bl /= n;
+          finish({
+            duration: v.duration,
+            thumb: c.toDataURL('image/jpeg', 0.7),
+            luma: 0.2126 * r + 0.7152 * g + 0.0722 * bl,
+            warmth: r - bl, darkFrac: dark / n, brightFrac: bright / n,
+          });
+        } catch { finish({ duration: v.duration }); }
+      };
+      v.src = url;
+    });
+  }
+
+  // Part of the day from how the video looks
+  function classifyLight({ luma, warmth, darkFrac, brightFrac }) {
+    if (luma < 0.17 || (darkFrac > 0.65 && brightFrac < 0.08)) return 'night';
+    if (luma < 0.33 || (warmth > 0.07 && luma < 0.5)) return 'evening';
+    return 'day';
+  }
+  function bucketForHour(h) {
+    if (h < 5) return 'night';
+    if (h < 11) return 'morning';
+    if (h < 17) return 'day';
+    if (h < 20) return 'evening';
+    return 'night';
+  }
+
+  async function loadBatch(files) {
+    if (batchBusy) return;
+    if (files.length > 50) { showError('Up to 50 videos at a time.'); return; }
+    hideError();
+    batchItems.forEach(it => { if (it.result) URL.revokeObjectURL(it.result.url); });
+    batchItems = files.map(file => ({ file, bucket: 'day', changed: false }));
+    $('batchDone').classList.remove('show');
+    $('saveAllBtn').style.display = 'none';
+    $('batchSun').textContent = '';
+    batchBusy = true;
+    updateButtons();
+    renderBatch();
+
+    for (let i = 0; i < batchItems.length; i++) {
+      const it = batchItems[i];
+      setBatchStatus(`Checking video ${i + 1} of ${batchItems.length}…`);
+      const [stats, own] = await Promise.all([frameStats(it.file), readOwnDate(it.file)]);
+      if (!stats.duration && !own.ownUtc && !own.ownWall) {
+        it.error = 'Could not read this video';
+      } else {
+        const lightBucket = stats.luma !== undefined ? classifyLight(stats) : 'day';
+        it.thumb = stats.thumb || null;
+        it.info = {
+          duration: stats.duration || 0, luma: stats.luma ?? null, lightBucket,
+          ownWall: own.ownWall, ownUtc: own.ownUtc, model: own.model,
+        };
+        it.bucket = own.ownWall ? bucketForHour(parseInt(own.ownWall.slice(11, 13), 10)) : lightBucket;
+      }
+      renderBatch();
+    }
+    // Videos that couldn't be read are left out
+    const bad = batchItems.filter(it => !it.info).length;
+    batchItems = batchItems.filter(it => it.info);
+    batchBusy = false;
+    setBatchStatus(`${batchItems.length} video${batchItems.length === 1 ? '' : 's'} checked` + (bad ? ` (${bad} couldn't be read and were left out)` : ''));
+    updateButtons();
+    planBatch();
+  }
+
+  function schedulePlan() {
+    if (!batchMode || batchBusy || !batchItems.some(it => it.info)) return;
+    clearTimeout(planTimer);
+    planTimer = setTimeout(planBatch, 400);
+  }
+
+  async function planBatch() {
+    if (batchBusy || !batchItems.length) return;
+    const seq = ++planSeq;
+    hideError();
+    const body = {
+      model: $('iphoneModel').value,
+      lat: $('lat').value,
+      lon: $('lon').value,
+      alt: $('alt').value,
+      date: $('batchDate').value,
+      spread: $('batchSpread').value,
+      startNum: $('batchStart').value,
+      useOwn: $('batchUseOwn').checked,
+      items: batchItems.map(it => ({
+        bucket: it.bucket, changed: it.changed, duration: it.info.duration,
+        ownWall: it.info.ownWall, ownUtc: it.info.ownUtc,
+      })),
+    };
+    try {
+      const res = await fetch('/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({ error: 'Server error' }));
+      if (seq !== planSeq) return; // a newer plan is on its way
+      if (!res.ok) throw new Error(data.error || 'Planning failed');
+      data.items.forEach((p, i) => {
+        batchItems[i].plan = p;
+        if (batchItems[i].result) { URL.revokeObjectURL(batchItems[i].result.url); batchItems[i].result = null; }
+      });
+      $('batchSun').textContent = data.sun
+        ? `Sunrise ${data.sun.sunrise} · Sunset ${data.sun.sunset} (local time there)`
+        : '';
+      $('batchDone').classList.remove('show');
+      $('saveAllBtn').style.display = 'none';
+    } catch (e) {
+      if (seq !== planSeq) return;
+      batchItems.forEach(it => { it.plan = null; });
       showError(e.message);
-    } finally {
-      document.getElementById('submitBtn').disabled = false;
+    }
+    renderBatch();
+    updateButtons();
+  }
+
+  function fmtWhen(s) {
+    // "2026-11-05 16:19:45" -> "Thu 5 Nov 2026, 16:19:45"
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(s || '');
+    if (!m) return s || '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    return `${day}, ${m[4]}`;
+  }
+
+  function fmtLen(sec) {
+    const s = Math.round(sec || 0);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function onBucketChange(i, value) {
+    const it = batchItems[i];
+    it.bucket = value;
+    it.changed = true;
+    schedulePlan();
+  }
+
+  function renderBatch() {
+    const list = $('batchList');
+    if (!batchItems.length) { list.innerHTML = '<div class="row-note">No videos yet.</div>'; return; }
+    list.innerHTML = '';
+    batchItems.forEach((it, i) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      if (it.thumb) img.src = it.thumb;
+      img.alt = '';
+      row.appendChild(img);
+
+      const main = document.createElement('div');
+      main.className = 'row-main';
+      const name = document.createElement('div');
+      name.className = 'row-name';
+      name.textContent = it.file.name + (it.info ? ` · ${fmtLen(it.info.duration)}` : '');
+      main.appendChild(name);
+
+      if (it.error) {
+        const e = document.createElement('div');
+        e.className = 'row-err';
+        e.textContent = it.error;
+        main.appendChild(e);
+      }
+
+      if (!it.info) {
+        if (!it.error) {
+          const w = document.createElement('div');
+          w.className = 'row-note';
+          w.textContent = 'Waiting to be checked…';
+          main.appendChild(w);
+        }
+      } else {
+        const sel = document.createElement('select');
+        Object.entries(BUCKET_LABELS).forEach(([k, label]) => sel.add(new Option(label, k)));
+        sel.value = it.changed ? it.bucket : (it.plan ? it.plan.bucket : it.bucket);
+        sel.disabled = batchBusy;
+        sel.onchange = () => onBucketChange(i, sel.value);
+        main.appendChild(sel);
+
+        if (it.plan) {
+          const p = it.plan;
+          const plan = document.createElement('div');
+          plan.className = 'row-plan';
+          plan.textContent = `${p.filename} · ${fmtWhen(p.date)}`;
+          main.appendChild(plan);
+          const why = document.createElement('div');
+          why.className = 'row-note';
+          const hasOwn = it.info.ownWall || it.info.ownUtc;
+          why.textContent = it.changed ? 'Part of day: you picked it'
+            : p.timeSource === 'video' ? 'Time: the video\'s own'
+            : hasOwn && $('batchUseOwn').checked ? 'Part of day: from the video\'s own time'
+            : 'Part of day: guessed from the light';
+          main.appendChild(why);
+        }
+
+        if (it.progress) {
+          const pr = document.createElement('div');
+          pr.className = 'row-note';
+          pr.style.color = '#9099ff';
+          pr.textContent = it.progress;
+          main.appendChild(pr);
+        }
+
+        if (it.result) {
+          const done = document.createElement('div');
+          done.className = 'row-done';
+          const a = document.createElement('a');
+          a.href = it.result.url;
+          a.download = it.result.name;
+          a.textContent = `✓ ${it.result.name} — tap to download`;
+          done.appendChild(a);
+          main.appendChild(done);
+        }
+      }
+      row.appendChild(main);
+      list.appendChild(row);
+    });
+  }
+
+  async function tagAll() {
+    if (batchBusy || !batchItems.length || !batchItems.every(it => it.plan)) return;
+    hideError();
+    batchBusy = true;
+    updateButtons();
+    $('batchDone').classList.remove('show');
+    $('saveAllBtn').style.display = 'none';
+    const format = $('outputFormat').value;
+    const model = $('iphoneModel').value;
+    let ok = 0;
+
+    for (let i = 0; i < batchItems.length; i++) {
+      const it = batchItems[i];
+      const p = it.plan;
+      setBatchStatus(`Tagging video ${i + 1} of ${batchItems.length}…`);
+      it.error = null;
+      if (it.result) { URL.revokeObjectURL(it.result.url); it.result = null; }
+      const form = new FormData();
+      form.append('model', model);
+      form.append('format', format);
+      form.append('lat', p.lat);
+      form.append('lon', p.lon);
+      form.append('alt', p.alt);
+      form.append('filename', p.filename);
+      form.append('date', p.date);
+      form.append('exactTime', '1');
+      form.append('upperExt', '1');
+      form.append('video', it.file);
+      let last = -1;
+      const r = await sendVideo(form, pct => {
+        const n = Math.round(pct * 100);
+        if (n === last) return;
+        last = n;
+        it.progress = n < 100 ? `Uploading… ${n}%` : 'Writing iPhone tags…';
+        renderBatch();
+      });
+      it.progress = null;
+      if (r.ok) {
+        const name = r.name || p.filename;
+        it.result = { blob: r.blob, name, url: URL.createObjectURL(r.blob) };
+        ok++;
+      } else {
+        it.error = r.error;
+      }
+      renderBatch();
+    }
+
+    batchBusy = false;
+    const failed = batchItems.length - ok;
+    setBatchStatus('');
+    const done = $('batchDone');
+    done.textContent = `✓ ${ok} video${ok === 1 ? '' : 's'} ready` + (failed ? ` · ${failed} failed (see the red notes)` : '') + '. Tap "Save all videos".';
+    done.classList.add('show');
+    $('saveAllBtn').style.display = ok ? 'block' : 'none';
+    renderBatch();
+    updateButtons();
+  }
+
+  // Share sheet on iPhone ("Save X Videos" / "Save to Files"); downloads one by one elsewhere
+  async function saveAll() {
+    const results = batchItems.filter(it => it.result).map(it => it.result);
+    if (!results.length) return;
+    const files = results.map(r => new File([r.blob], r.name, { type: r.blob.type || 'video/quicktime' }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try {
+        await navigator.share({ files });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // closed the share sheet
+      }
+    }
+    for (const r of results) {
+      const a = document.createElement('a');
+      a.href = r.url;
+      a.download = r.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      await new Promise(ok => setTimeout(ok, 800));
     }
   }
 
   function showError(msg) {
-    const b = document.getElementById('errorBox');
+    const b = $('errorBox');
     b.textContent = msg;
     b.classList.add('show');
   }
   function hideError() {
-    document.getElementById('errorBox').classList.remove('show');
+    $('errorBox').classList.remove('show');
   }
 </script>
 </body>

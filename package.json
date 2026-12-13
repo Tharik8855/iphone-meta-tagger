@@ -1,15 +1,16 @@
 {
   "name": "iphone-meta-tagger",
-  "version": "1.0.0",
-  "description": "Strip and replace iPhone metadata on video files",
+  "version": "2.0.0",
+  "description": "Strip and replace video metadata to match any iPhone model",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0",
+    "exiftool-vendored": "^28.3.1",
     "express": "^4.18.2",
-    "multer": "^1.4.5-lts.1",
-    "exiftool-vendored": "^28.3.1"
+    "multer": "^1.4.5-lts.1"
   },
   "engines": {
     "node": ">=18.0.0"

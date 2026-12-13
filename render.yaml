@@ -1,10 +1,9 @@
 services:
   - type: web
     name: iphone-meta-tagger
-    env: node
+    env: docker
     plan: free
-    buildCommand: npm install && npm install -g node-exiftool
-    startCommand: node server.js
+    dockerfilePath: ./Dockerfile
     envVars:
       - key: PORT
         value: 3000
