@@ -8,6 +8,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const { pipeline } = require('stream/promises');
 const execFileAsync = promisify(execFile);
 
 const app = express();
@@ -25,6 +26,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // released = the day the phone went on sale (videos can't be older than this)
 const IPHONE_PROFILES = {
   'iPhone 17 Pro':     { model: 'iPhone 17 Pro',     released: '2025-09-19' },
+  'iPhone 16 Pro':     { model: 'iPhone 16 Pro',     released: '2024-09-20' },
   'iPhone 15 Pro':     { model: 'iPhone 15 Pro',     released: '2023-09-22' },
   'iPhone 14 Pro':     { model: 'iPhone 14 Pro',     released: '2022-09-16' },
   'iPhone 12 Pro':     { model: 'iPhone 12 Pro',     released: '2020-10-23' },
@@ -96,6 +98,262 @@ async function videoCodec(file) {
     '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', file,
   ]);
   return stdout.trim();
+}
+
+// ---- "does this look like a real iPhone video?" checks ----
+// The app never re-encodes, so these can't be fixed here. They're shown as warnings.
+
+const IPHONE_SIZES = [[1280, 720], [1920, 1080], [3840, 2160]];
+const IPHONE_FPS = [24, 25, 30, 60, 120, 240];
+
+function fpsOf(s) {
+  for (const key of ['avg_frame_rate', 'r_frame_rate']) {
+    const m = /^(\d+)\/(\d+)$/.exec(s[key] || '');
+    if (m && +m[2] > 0 && +m[1] > 0) return +m[1] / +m[2];
+  }
+  return 0;
+}
+
+async function probeInfo(file) {
+  const { stdout } = await execFileAsync('ffprobe', [
+    '-v', 'error', '-show_streams', '-show_format', '-of', 'json', file,
+  ], { maxBuffer: 16 * 1024 * 1024 });
+  const j = JSON.parse(stdout);
+  const streams = j.streams || [];
+  const v = streams.find(s => s.codec_type === 'video') || {};
+  const a = streams.find(s => s.codec_type === 'audio');
+  const vBit = parseInt(v.bit_rate, 10) || parseInt((j.format || {}).bit_rate, 10) || 0;
+  return {
+    codec: v.codec_name || '',
+    width: v.width || 0,
+    height: v.height || 0,
+    fps: fpsOf(v),
+    bitrate: vBit,
+    audio: a ? { codec: a.codec_name, rate: parseInt(a.sample_rate, 10) || 0 } : null,
+  };
+}
+
+function videoWarnings(info) {
+  const out = [];
+  const big = Math.max(info.width, info.height);
+  const small = Math.min(info.width, info.height);
+  if (!IPHONE_SIZES.some(([w, h]) => w === big && h === small)) {
+    out.push(`Size is ${small}×${big}. iPhones record 720×1280, 1080×1920 or 2160×3840, so this size gives it away.`);
+  }
+  if (info.fps && !IPHONE_FPS.some(f => Math.abs(f - info.fps) < 0.6)) {
+    out.push(`Frame rate is ${info.fps.toFixed(2)} fps. iPhones record 24, 25, 30 or 60 fps.`);
+  }
+  if (info.bitrate && big && small) {
+    const pixels = (big * small) / (1920 * 1080);
+    const fpsFactor = Math.max(1, (info.fps || 30) / 30);
+    const minMbps = (info.codec === 'hevc' ? 4 : 8) * pixels * fpsFactor;
+    const mbps = info.bitrate / 1e6;
+    if (mbps < minMbps) {
+      const typical = info.codec === 'hevc' ? 'about 8–10' : 'about 15–17';
+      out.push(`Quality is low: ${mbps.toFixed(1)} Mbps. A real iPhone ${info.codec === 'hevc' ? 'HEVC' : 'H.264'} 1080p video is ${typical} Mbps, so it looks re-compressed.`);
+    }
+  }
+  if (!info.audio) {
+    out.push('No sound track. iPhone videos always have sound (even if it is quiet).');
+  } else {
+    if (info.audio.codec !== 'aac') out.push(`Sound is ${String(info.audio.codec).toUpperCase()}. iPhones record AAC sound.`);
+    if (info.audio.rate && info.audio.rate !== 44100 && info.audio.rate !== 48000) {
+      out.push(`Sound sample rate is ${info.audio.rate} Hz. iPhones use 44100 or 48000 Hz.`);
+    }
+  }
+  return out;
+}
+
+// ---- remove FFmpeg's fingerprints inside the file ----
+// FFmpeg writes "FFMP" as the vendor of the video track and leaves the codec name
+// blank. iPhones leave the vendor blank and name the codec "H.264" or "HEVC".
+// Only a few bytes change, in place, so the picture and sound are untouched.
+const BOX_CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl']);
+const VIDEO_ENTRY_NAMES = { avc1: 'H.264', avc3: 'H.264', hvc1: 'HEVC', hev1: 'HEVC' };
+const AUDIO_ENTRIES = new Set(['mp4a']);
+
+const APPLE_DATA_HANDLER = 'Core Media Data Handler';
+const HANDLER_PATH = new Set(['moov', 'trak', 'mdia', 'minf']);
+
+// Rebuilds the index (moov) with Apple's data handler name. Returns null if nothing changed.
+function renameDataHandlers(moovBuf) {
+  let changed = false;
+  const rebuild = (buf, s, e, type) => {
+    const parts = [];
+    let o = s;
+    while (o + 8 <= e) {
+      const sz = buf.readUInt32BE(o);
+      const t = buf.toString('latin1', o + 4, o + 8);
+      if (sz < 8 || o + sz > e) return null;          // 64-bit or odd boxes: leave the file alone
+      if (HANDLER_PATH.has(t)) {
+        const inner = rebuild(buf, o + 8, o + sz, t);
+        if (!inner) return null;
+        const head = Buffer.alloc(8);
+        head.writeUInt32BE(8 + inner.length, 0);
+        head.write(t, 4, 'latin1');
+        parts.push(head, inner);
+      } else if (t === 'hdlr' && type === 'minf' && sz >= 33 &&
+                 buf.toString('latin1', o + 12, o + 16) === 'dhlr' &&
+                 buf.toString('latin1', o + 33, o + 33 + buf[o + 32]) !== APPLE_DATA_HANDLER) {
+        // hdlr: size, type, version/flags, component type, subtype, maker, flags, mask, Pascal name
+        const fixed = buf.subarray(o + 8, o + 32);
+        const name = Buffer.from(APPLE_DATA_HANDLER, 'latin1');
+        const box = Buffer.alloc(8 + 24 + 1 + name.length);
+        box.writeUInt32BE(box.length, 0);
+        box.write('hdlr', 4, 'latin1');
+        fixed.copy(box, 8);
+        box[32] = name.length;
+        name.copy(box, 33);
+        parts.push(box);
+        changed = true;
+      } else {
+        parts.push(buf.subarray(o, o + sz));
+      }
+      o += sz;
+    }
+    return Buffer.concat(parts);
+  };
+  const out = rebuild(moovBuf, 0, moovBuf.length, null);
+  return out && changed ? out : null;
+}
+
+// Top-level boxes of a file: [{ type, off, sz }]
+async function topBoxes(fh, size) {
+  const hdr = Buffer.alloc(16);
+  const boxes = [];
+  let off = 0;
+  while (off + 8 <= size) {
+    await fh.read(hdr, 0, 16, off);
+    let sz = hdr.readUInt32BE(0);
+    const type = hdr.toString('latin1', 4, 8);
+    if (sz === 1) sz = Number(hdr.readBigUInt64BE(8));
+    else if (sz === 0) sz = size - off;
+    if (sz < 8 || off + sz > size) return null;
+    boxes.push({ type, off, sz });
+    off += sz;
+  }
+  return off === size ? boxes : null;
+}
+
+// Blank FFmpeg's vendor mark and name the codec like an iPhone (same size, in the buffer)
+function patchSampleEntries(buf) {
+  const patchStsd = (s, e) => {
+    if (s + 8 > e) return;
+    const count = buf.readUInt32BE(s + 4);
+    let o = s + 8;
+    for (let i = 0; i < count && o + 8 <= e; i++) {
+      const esz = buf.readUInt32BE(o);
+      if (esz < 8 || o + esz > e) return;
+      const type = buf.toString('latin1', o + 4, o + 8);
+      if (VIDEO_ENTRY_NAMES[type] && esz >= 86) {
+        buf.fill(0, o + 20, o + 24);              // vendor: blank
+        const name = VIDEO_ENTRY_NAMES[type];
+        buf.fill(0, o + 50, o + 82);              // codec name (32-byte Pascal string)
+        buf[o + 50] = name.length;
+        buf.write(name, o + 51, 'latin1');
+      } else if (AUDIO_ENTRIES.has(type) && esz >= 36) {
+        buf.fill(0, o + 20, o + 24);              // vendor: blank
+      }
+      o += esz;
+    }
+  };
+  walkBoxes(buf, (type, s, e) => { if (type === 'stsd') patchStsd(s, e); });
+}
+
+// Calls fn(type, contentStart, end) for every box inside moov/trak/mdia/minf/stbl
+function walkBoxes(buf, fn) {
+  const walk = (s, e) => {
+    let o = s;
+    while (o + 8 <= e) {
+      let sz = buf.readUInt32BE(o);
+      const type = buf.toString('latin1', o + 4, o + 8);
+      let h = 8;
+      if (sz === 1) { sz = Number(buf.readBigUInt64BE(o + 8)); h = 16; }
+      else if (sz === 0) sz = e - o;
+      if (sz < 8 || o + sz > e) return;
+      if (BOX_CONTAINERS.has(type)) walk(o + h, o + sz);
+      else fn(type, o + h, o + sz);
+      o += sz;
+    }
+  };
+  walk(0, buf.length);
+}
+
+// Moves every chunk offset by `delta` (the sound/picture data moved in the file)
+function shiftChunkOffsets(buf, delta) {
+  let ok = true;
+  walkBoxes(buf, (type, s, e) => {
+    if (type !== 'stco' && type !== 'co64') return;
+    const n = buf.readUInt32BE(s + 4);
+    const step = type === 'stco' ? 4 : 8;
+    if (s + 8 + n * step > e) { ok = false; return; }
+    for (let i = 0; i < n; i++) {
+      const p = s + 8 + i * step;
+      if (type === 'stco') {
+        const v = buf.readUInt32BE(p) + delta;
+        if (v < 0 || v > 0xFFFFFFFF) { ok = false; return; }
+        buf.writeUInt32BE(v, p);
+      } else {
+        buf.writeBigUInt64BE(BigInt(Number(buf.readBigUInt64BE(p)) + delta), p);
+      }
+    }
+  });
+  return ok;
+}
+
+// Last step: lay the file out like an iPhone does — ftyp, wide, mdat, moov — with
+// Apple's vendor, codec and handler names. ExifTool moves moov to the front, so it's
+// put back at the end here. Only box headers and the index change; the picture and
+// sound bytes are copied exactly. Returns the path of the finished file.
+async function finishFile(src, dst, isMov) {
+  const fh = await fs.promises.open(src, 'r+');
+  let plan = null;
+  try {
+    const size = (await fh.stat()).size;
+    const boxes = await topBoxes(fh, size);
+    if (!boxes) return src;
+    const pick = t => boxes.filter(b => b.type === t);
+    const [ftyp] = pick('ftyp'), [moov] = pick('moov'), [mdat] = pick('mdat');
+    const simple = boxes.every(b => ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(b.type));
+    if (!ftyp || !moov || !mdat || pick('mdat').length !== 1 || pick('moov').length !== 1 ||
+        boxes[0] !== ftyp || moov.sz > 64 * 1024 * 1024) return src;
+
+    const buf = Buffer.alloc(moov.sz);
+    await fh.read(buf, 0, moov.sz, moov.off);
+    patchSampleEntries(buf);
+
+    const head = Buffer.alloc(ftyp.sz);
+    await fh.read(head, 0, ftyp.sz, 0);
+    const wide = Buffer.from([0, 0, 0, 8, 0x77, 0x69, 0x64, 0x65]); // 'wide'
+    const newMdatOff = ftyp.sz + (isMov ? 8 : 0);
+
+    if (simple && shiftChunkOffsets(buf, newMdatOff - mdat.off)) {
+      plan = { head, wide: isMov ? wide : null, mdat, moov: renameDataHandlers(buf) || buf };
+    } else {
+      // Unusual file: keep the layout, just fix the names in place (offsets don't change)
+      const again = Buffer.alloc(moov.sz);
+      await fh.read(again, 0, moov.sz, moov.off);
+      patchSampleEntries(again);
+      await fh.write(again, 0, again.length, moov.off);
+      return src;
+    }
+  } finally {
+    await fh.close();
+  }
+
+  const out = await fs.promises.open(dst, 'w');
+  try {
+    await out.write(plan.head);
+    if (plan.wide) await out.write(plan.wide);
+  } finally {
+    await out.close();
+  }
+  await pipeline(
+    fs.createReadStream(src, { start: plan.mdat.off, end: plan.mdat.off + plan.mdat.sz - 1 }),
+    fs.createWriteStream(dst, { flags: 'a' }),
+  );
+  await fs.promises.appendFile(dst, plan.moov);
+  return dst;
 }
 
 // ---- time zone helpers ----
@@ -190,6 +448,8 @@ app.post('/process', upload.single('video'), async (req, res) => {
 
   const fmt = FORMAT_MAP[format] || FORMAT_MAP.mov;
   const workPath = tmpFile(fmt.ext);
+  const donePath = tmpFile(fmt.ext);
+  let finalPath = workPath;
   // iPhone-style capital extension (IMG_1234.MOV) when asked
   const outExt = req.body.upperExt === '1' ? fmt.ext.toUpperCase() : fmt.ext;
   const outputName = (filename || 'output').replace(/[^a-zA-Z0-9_\-]/g, '_') + outExt;
@@ -223,7 +483,8 @@ app.post('/process', upload.single('video'), async (req, res) => {
 
     // Step 1: copy the video and sound into a clean file with no metadata.
     // -c copy = the picture and sound are not re-encoded, so quality stays exactly the same.
-    const codec = await videoCodec(inputPath).catch(() => '');
+    const info = await probeInfo(inputPath).catch(() => null);
+    const codec = info ? info.codec : '';
     if (!codec) throw new Error('No video found in this file.');
     // iPhones only record H.264 or HEVC; anything else would need re-encoding
     if (codec !== 'h264' && codec !== 'hevc') {
@@ -237,6 +498,8 @@ app.post('/process', upload.single('video'), async (req, res) => {
       '-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact',
       '-metadata:s:v', 'handler_name=Core Media Video',
       '-metadata:s:a', 'handler_name=Core Media Audio',
+      // iPhones use a 600 time scale for the movie and the video track (FFmpeg uses 1000)
+      '-movie_timescale', '600', '-video_track_timescale', '600',
     ];
     // HEVC needs the hvc1 tag or Apple's Photos app won't play it
     if (codec === 'hevc') ffArgs.push('-tag:v', 'hvc1');
@@ -250,6 +513,8 @@ app.post('/process', upload.single('video'), async (req, res) => {
       'Keys:Model': profile.model,
       'Keys:Software': software,
       'Keys:CreationDate': `${isoDate(wall)}${fmtOffsetApple(offMin)}`,
+      // A new ID every time, so no two videos share one
+      'Keys:ContentIdentifier': crypto.randomUUID().toUpperCase(),
       // These are stored in UTC inside the file
       'QuickTime:CreateDate': utcText,
       'QuickTime:ModifyDate': utcText,
@@ -273,16 +538,23 @@ app.post('/process', upload.single('video'), async (req, res) => {
 
     await exiftool.write(workPath, tags, ['-overwrite_original', '-n']);
 
+    // Step 3: iPhone file layout and names (no re-encoding, picture and sound bytes unchanged)
+    finalPath = await finishFile(workPath, donePath, fmt.ffFormat === 'mov');
+
+    // Things that still give the video away (shown on the page, not fixed: no re-encoding)
+    const warnings = videoWarnings(info);
+    res.setHeader('X-Tagger-Warnings', encodeURIComponent(JSON.stringify(warnings)));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Tagger-Warnings, Content-Disposition');
     res.setHeader('Content-Disposition', `attachment; filename="${outputName}"`);
     res.setHeader('Content-Type', fmt.mime);
     // 'close' fires on success and when the phone disconnects, so temp files never pile up
-    res.on('close', () => cleanup(inputPath, workPath));
-    const stream = fs.createReadStream(workPath);
+    res.on('close', () => cleanup(inputPath, workPath, donePath));
+    const stream = fs.createReadStream(finalPath);
     stream.on('error', () => res.destroy());
     stream.pipe(res);
 
   } catch (err) {
-    cleanup(inputPath, workPath);
+    cleanup(inputPath, workPath, donePath);
     console.error(err);
     // ffmpeg errors are long; show only the last useful line
     const lines = String(err.message || 'Processing failed').trim().split('\n').filter(Boolean);
