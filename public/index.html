@@ -133,6 +133,10 @@
   .error-box.show { display: block; }
   .success-box { background: rgba(76,175,128,0.1); border: 1px solid rgba(76,175,128,0.25); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: #4caf80; display: none; text-align: center; }
   .success-box.show { display: block; }
+  .warn-box { background: rgba(255,190,60,0.1); border: 1px solid rgba(255,190,60,0.3); border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #ffc85a; display: none; margin-top: 10px; line-height: 1.5; }
+  .warn-box.show { display: block; }
+  .warn-box ul { margin: 6px 0 0 18px; padding: 0; }
+  .row-warn { font-size: 12px; color: #ffc85a; margin-top: 4px; line-height: 1.4; }
   .divider { border: none; border-top: 1px solid #1a1a28; }
 
   /* ---- batch ---- */
@@ -197,6 +201,7 @@
     <div class="section-label">iPhone Model</div>
     <select id="iphoneModel">
       <option value="iPhone 17 Pro">iPhone 17 Pro</option>
+      <option value="iPhone 16 Pro">iPhone 16 Pro</option>
       <option value="iPhone 15 Pro">iPhone 15 Pro</option>
       <option value="iPhone 14 Pro">iPhone 14 Pro</option>
       <option value="iPhone 12 Pro">iPhone 12 Pro</option>
@@ -309,6 +314,7 @@
   </div>
 
   <div class="success-box single-only" id="successBox">&#10003; Done! Your tagged video downloaded automatically.</div>
+  <div class="warn-box single-only" id="warnBox"></div>
 
   <button class="submit-btn single-only" id="submitBtn" onclick="processVideo()">Tag Video &rarr;</button>
 
@@ -431,7 +437,9 @@
         if (xhr.status >= 200 && xhr.status < 300) {
           const cd = xhr.getResponseHeader('Content-Disposition') || '';
           const m = /filename="([^"]+)"/.exec(cd);
-          resolve({ ok: true, blob: xhr.response, name: m ? m[1] : null });
+          let warnings = [];
+          try { warnings = JSON.parse(decodeURIComponent(xhr.getResponseHeader('X-Tagger-Warnings') || '%5B%5D')); } catch {}
+          resolve({ ok: true, blob: xhr.response, name: m ? m[1] : null, warnings });
         } else {
           let msg = 'Processing failed';
           try { msg = JSON.parse(await xhr.response.text()).error || msg; } catch {}
@@ -455,6 +463,7 @@
 
     hideError();
     $('successBox').classList.remove('show');
+    $('warnBox').classList.remove('show');
     $('submitBtn').disabled = true;
 
     const form = new FormData();
@@ -479,6 +488,7 @@
       setProgress(100, 'Done');
       downloadBlob(r.blob, r.name || 'tagged_video.mov');
       $('successBox').classList.add('show');
+      showWarnings(r.warnings);
     } else {
       $('progressWrap').classList.remove('show');
       showError(r.error);
@@ -778,6 +788,13 @@
         main.appendChild(e);
       }
 
+      if (it.result && it.warnings && it.warnings.length) {
+        const w = document.createElement('div');
+        w.className = 'row-warn';
+        w.textContent = '⚠ ' + it.warnings.join(' ⚠ ');
+        main.appendChild(w);
+      }
+
       if (!it.info) {
         if (!it.error) {
           const w = document.createElement('div');
@@ -873,6 +890,7 @@
       if (r.ok) {
         const name = r.name || p.filename;
         it.result = { blob: r.blob, name, url: URL.createObjectURL(r.blob) };
+        it.warnings = r.warnings || [];
         ok++;
       } else {
         it.error = r.error;
@@ -918,6 +936,19 @@
   function showError(msg) {
     const b = $('errorBox');
     b.textContent = msg;
+    b.classList.add('show');
+  }
+  // Things the tags can't hide (the app never re-encodes the video)
+  function showWarnings(list) {
+    const b = $('warnBox');
+    if (!list || !list.length) { b.classList.remove('show'); return; }
+    b.innerHTML = '';
+    const t = document.createElement('div');
+    t.textContent = '⚠ Tags are done, but these still do not look like a real iPhone video:';
+    const ul = document.createElement('ul');
+    list.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
+    b.appendChild(t);
+    b.appendChild(ul);
     b.classList.add('show');
   }
   function hideError() {
